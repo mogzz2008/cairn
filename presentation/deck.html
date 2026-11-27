@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cairn — Shared Memory for Support Agents</title>
+<style>
+@font-face { font-family: Fraunces; src: url('../fonts/Fraunces.ttf') format('truetype'); font-weight: 100 900; font-style: normal; }
+@font-face { font-family: Fraunces; src: url('../fonts/Fraunces-Italic.ttf') format('truetype'); font-weight: 100 900; font-style: italic; }
+@font-face { font-family: 'Source Sans 3'; src: url('../fonts/SourceSans3.ttf') format('truetype'); font-weight: 200 900; font-style: normal; }
+@font-face { font-family: 'IBM Plex Mono'; src: url('../fonts/IBMPlexMono-Regular.ttf') format('truetype'); font-weight: 400; }
+@font-face { font-family: 'IBM Plex Mono'; src: url('../fonts/IBMPlexMono-Medium.ttf') format('truetype'); font-weight: 500; }
+@page { size: 1920px 1080px; margin: 0; }
+:root {
+  --ink: #0c1014; --ink-2: #141a20; --ink-3: #1c242c; --line: #2a343e;
+  --quartz: #f4efe6; --mist: #c3ccd5; --mute: #93a0ab;
+  --lichen: #9dbe7a; --lichen-2: #c5e09a; --amber: #e2b15a; --tide: #6ec4c4; --iris: #a89be8; --coral: #e88a6f;
+  --sans: 'Source Sans 3', sans-serif; --serif: Fraunces, serif; --mono: 'IBM Plex Mono', monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: var(--ink); }
+body { font-family: var(--sans); color: var(--quartz); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.slide {
+  position: relative; width: 1920px; height: 1080px; overflow: hidden; page-break-after: always; break-after: page;
+  padding: 96px 120px 110px;
+  background:
+    radial-gradient(1100px 700px at 88% -10%, rgba(157,190,122,.13), transparent 60%),
+    radial-gradient(900px 600px at -5% 110%, rgba(110,196,196,.08), transparent 60%),
+    var(--ink);
+}
+.slide:last-child { page-break-after: auto; break-after: auto; }
+.foot { position: absolute; left: 120px; right: 120px; bottom: 44px; display: flex; justify-content: space-between; align-items: center;
+  font: 500 17px var(--mono); color: var(--mute); letter-spacing: .06em; border-top: 1px solid var(--line); padding-top: 18px; }
+.foot b { color: var(--lichen); font-weight: 500; }
+.kicker { font: 500 20px var(--mono); letter-spacing: .18em; text-transform: uppercase; color: var(--lichen); margin-bottom: 22px; }
+h1 { font: 600 64px/1.06 var(--serif); letter-spacing: -.02em; color: var(--quartz); }
+h1 em { font-style: italic; color: var(--lichen-2); font-weight: 500; }
+.lede { font: 400 28px/1.45 var(--sans); color: var(--mist); max-width: 1500px; margin-top: 22px; }
+.mark { display: inline-flex; align-items: center; gap: 16px; font: 600 34px var(--serif); }
+.mark img { width: 48px; height: 48px; }
+.pill { display: inline-flex; align-items: center; gap: 10px; padding: 10px 20px; border: 1px solid var(--line); border-radius: 999px; font: 500 20px var(--sans); color: var(--mist); background: rgba(20,26,32,.8); }
+.dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+.card { background: linear-gradient(180deg, #161d24, #12181e); border: 1px solid var(--line); border-radius: 22px; padding: 34px 36px; }
+.card h3 { font: 600 30px/1.2 var(--serif); margin-bottom: 12px; }
+.card p { font: 400 22px/1.45 var(--sans); color: var(--mist); }
+.mono { font-family: var(--mono); }
+.shot { border-radius: 16px; border: 1px solid #34414d; box-shadow: 0 30px 70px rgba(0,0,0,.55); display: block; width: 100%; }
+.cap { margin-top: 14px; font: 500 20px/1.35 var(--sans); color: var(--mist); }
+.cap b { color: var(--quartz); }
+.tag { display: inline-block; font: 500 15px var(--mono); letter-spacing: .12em; text-transform: uppercase; padding: 5px 12px; border-radius: 8px; margin-bottom: 10px; }
+
+/* 1 cover */
+.cover { display: grid; grid-template-columns: 1fr 760px; gap: 80px; align-items: center; padding-top: 80px; }
+.cover h1 { font-size: 112px; line-height: 1; }
+.cover .quote { font: italic 400 40px/1.3 var(--serif); color: var(--lichen-2); margin-top: 34px; max-width: 920px; }
+.cover .meta { margin-top: 46px; display: flex; flex-wrap: wrap; gap: 14px; }
+.cover .links { margin-top: 44px; font: 500 22px/1.7 var(--mono); color: var(--mist); }
+.cover .links span { color: var(--lichen); display: inline-block; width: 120px; }
+.stack { position: relative; height: 620px; }
+.stack img { position: absolute; border-radius: 16px; border: 1px solid #34414d; box-shadow: 0 34px 80px rgba(0,0,0,.6); }
+.stack .a { width: 700px; top: 40px; left: 60px; }
+.stack .b { width: 230px; top: 250px; left: 0; }
+
+/* 2 problem */
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin-top: 64px; }
+.grid3 .card { padding: 44px 40px; }
+.grid3 .card p { font-size: 24px; }
+.big { font: 600 92px/1 var(--serif); letter-spacing: -.03em; }
+.big small { font: 500 28px var(--sans); color: var(--mist); letter-spacing: 0; margin-left: 8px; }
+.loop { margin-top: 70px; display: flex; align-items: center; gap: 12px; font: 500 18px var(--mono); color: var(--mist); flex-wrap: nowrap; }
+.loop .step { padding: 12px 16px; border: 1px dashed #4a5662; border-radius: 12px; background: #12181e; white-space: nowrap; }
+.loop .arr { color: var(--coral); font-size: 24px; }
+
+/* 3 solution */
+.agents { display: grid; grid-template-columns: repeat(4, 1fr); gap: 26px; margin-top: 60px; }
+.agents .card { padding: 40px 36px 36px; }
+.agents .card p { font-size: 24px; }
+.agent { border-top: 6px solid var(--c); }
+.agent .who { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+.agent .who h3 { margin: 0; font-size: 40px; }
+.agent .role { font: 500 16px var(--mono); color: var(--c); letter-spacing: .1em; text-transform: uppercase; }
+.agent code { display: inline-block; margin-top: 16px; font: 500 17px var(--mono); color: var(--c); background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; }
+.pillars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; margin-top: 30px; }
+.pillars .card { padding: 36px; }
+.pillar { display: flex; gap: 20px; align-items: flex-start; }
+.pillar .ic { flex: 0 0 56px; height: 56px; border-radius: 14px; display: grid; place-items: center; font: 600 26px var(--serif); color: var(--ink); }
+.pillar h4 { font: 600 28px var(--sans); margin-bottom: 8px; }
+.pillar p { font: 400 22px/1.45 var(--sans); color: var(--mist); }
+
+.strip { margin-top: 30px; display: flex; gap: 14px; align-items: center; flex-wrap: nowrap; }
+.strip span { padding: 10px 20px; border-radius: 999px; border: 1px solid #3c5a33; color: var(--lichen-2); font: 500 21px var(--sans); background: rgba(157,190,122,.07); white-space: nowrap; }
+.strip span.mono { border: 0; background: none; color: var(--mute); font: 500 18px var(--mono); letter-spacing: .12em; padding-left: 0; }
+/* 4 showcase */
+.show { display: grid; grid-template-columns: 1040px 1fr; gap: 44px; margin-top: 30px; }
+.show .side .shot { width: 100%; }
+.show .side .cap { font-size: 19px; margin-top: 10px; }
+.show .side { display: grid; gap: 22px; align-content: start; }
+
+/* 6 benchmark */
+.bench { display: grid; grid-template-columns: 1fr 600px; gap: 70px; margin-top: 56px; }
+.row { display: grid; grid-template-columns: 210px 1fr; align-items: center; gap: 26px; margin-bottom: 52px; }
+.row .lab { font: 600 26px var(--sans); }
+.row .lab small { display: block; font: 400 18px var(--sans); color: var(--mute); margin-top: 4px; }
+.bars { display: grid; gap: 14px; }
+.bw { display: flex; align-items: center; gap: 18px; }
+.bar { height: 60px; border-radius: 10px; }
+.bl { font: 600 28px var(--mono); color: var(--quartz); white-space: nowrap; }
+.bar.first { background: linear-gradient(90deg, #8a6a33, var(--amber)); }
+.bar.rep { background: linear-gradient(90deg, #5c7a42, var(--lichen-2)); }
+.legend2 { display: flex; gap: 30px; font: 500 20px var(--sans); color: var(--mist); margin-bottom: 30px; }
+.legend2 i { display: inline-block; width: 18px; height: 18px; border-radius: 5px; margin-right: 10px; vertical-align: -2px; }
+.hero { text-align: left; }
+.hero .pct { font: 600 190px/0.9 var(--serif); color: var(--lichen-2); letter-spacing: -.04em; }
+.hero .pct small { font-size: 90px; }
+.hero h3 { font: 600 34px/1.2 var(--serif); margin-top: 10px; }
+.tok { margin-top: 30px; display: grid; gap: 14px; }
+.tok .t { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 16px; font: 500 18px var(--mono); color: var(--mist); }
+.tok .tb { height: 34px; border-radius: 7px; }
+.tok .tl { font: 600 20px var(--mono); color: var(--quartz); }
+.tok .bw { gap: 12px; }
+
+/* 7 quality */
+.qgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 26px; margin-top: 64px; }
+.qgrid .card { padding: 44px 36px; min-height: 330px; }
+.qgrid .card p { font-size: 22px; }
+.q .n { font: 600 96px/1 var(--serif); color: var(--lichen-2); letter-spacing: -.03em; }
+.q .n small { font-size: 52px; color: var(--mist); }
+.q h3 { margin-top: 14px; }
+.q p { font-size: 20px; }
+.cmd { margin-top: 44px; display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
+.term { background: #090c0f; border: 1px solid var(--line); border-radius: 16px; padding: 30px 36px; font: 400 23px/1.75 var(--mono); color: var(--mist); }
+.term .p { color: var(--lichen); }
+.term .c { color: var(--mute); }
+
+a { color: inherit; text-decoration: none; }
+/* 8 next */
+.next { display: grid; grid-template-columns: 1fr 1fr; gap: 70px; margin-top: 50px; }
+.list li { list-style: none; display: grid; grid-template-columns: 56px 1fr; gap: 14px; margin-bottom: 44px; font: 400 28px/1.45 var(--sans); color: var(--mist); }
+.list li b { color: var(--quartz); font-weight: 600; }
+.list li .k { font: 600 28px var(--mono); color: var(--lichen); }
+.qrs { display: grid; gap: 24px; }
+.qr { display: grid; grid-template-columns: 150px 1fr; gap: 28px; align-items: center; padding: 22px 26px; }
+.qr img { width: 150px; height: 150px; border-radius: 10px; }
+.qr h3 { font-size: 28px; margin-bottom: 6px; }
+.qr .u { font: 500 22px var(--mono); color: var(--lichen-2); }
+</style>
+</head>
+<body>
+
+<!-- 1 COVER -->
+<section class="slide">
+  <div class="mark"><img src="../favicon.svg" alt=""><span>Cairn</span></div>
+  <div class="cover">
+    <div>
+      <div class="kicker">ContextCon 2027 · Challenge 2 · Never Solve It Twice</div>
+      <h1>Shared memory for <em>support agents</em></h1>
+      <p class="quote">“If one agent fixed it yesterday, every agent knows it today.”</p>
+      <div class="meta">
+        <span class="pill"><span class="dot" style="background:var(--lichen)"></span>Built on Meko</span>
+        <span class="pill"><span class="dot" style="background:var(--tide)"></span>YugabyteDB / Postgres</span>
+        <span class="pill"><span class="dot" style="background:var(--amber)"></span>Mohammad Hoque</span>
+      </div>
+      <div class="links">
+        <div><span>Live</span><a href="https://mogzz2008.github.io/cairn/">mogzz2008.github.io/cairn</a></div>
+        <div><span>Code</span><a href="https://github.com/mogzz2008/cairn">github.com/mogzz2008/cairn</a></div>
+      </div>
+    </div>
+    <div class="stack">
+      <img class="a" src="../docs/screenshots/02-eu-search-desktop.png" alt="Cairn desktop: EU checkout search">
+      <img class="b" src="../docs/screenshots/07-klarna-mobile.png" alt="Cairn mobile">
+    </div>
+  </div>
+  <div class="foot"><span><b>CAIRN</b> · shared memory for support agents</span><span>01 / 08</span></div>
+</section>
+
+<!-- 2 PROBLEM -->
+<section class="slide">
+  <div class="kicker">The problem</div>
+  <h1>Support agents keep solving <em>the same failure</em> twice</h1>
+  <p class="lede">Payment and checkout incidents repeat across shifts and agents. Each agent keeps its own history, so last week's fix is rediscovered from scratch, or buried in a giant prompt.</p>
+  <div class="grid3">
+    <div class="card">
+      <div class="big" style="color:var(--amber)">7<small>steps</small></div>
+      <h3 style="margin-top:18px">Re-investigated every time</h3>
+      <p>A ticket worked from scratch averages 7 tool steps and 8.8 s of agent work, even when the same fix shipped last week.</p>
+    </div>
+    <div class="card">
+      <div class="big" style="color:var(--coral)">177,348<small>tokens</small></div>
+      <h3 style="margin-top:18px">Context stuffing is waste</h3>
+      <p>Sending the whole datapack with each of the 32 tickets costs 177,348 prompt tokens and buries the one fact that matters.</p>
+    </div>
+    <div class="card">
+      <div class="big" style="color:var(--iris)">4,102<small>health pings</small></div>
+      <h3 style="margin-top:18px">Noise leaks into answers</h3>
+      <p>One log line alone holds 4,102 health-check pings. Stale advice (“disable Klarna in the EU”) sits next to the real fix, with nothing to rank or retire it.</p>
+    </div>
+  </div>
+  <div class="loop">
+    <span class="step">Ticket RB-4471 · EU 3DS timeout</span><span class="arr">→</span>
+    <span class="step">Beck fixes it (v2.14)</span><span class="arr">→</span>
+    <span class="step">Shift change</span><span class="arr">→</span>
+    <span class="step">RB-4488 · same failure</span><span class="arr">→</span>
+    <span class="step" style="border-color:var(--coral);color:var(--coral)">solved again from zero</span>
+  </div>
+  <div class="foot"><span><b>CAIRN</b> · the problem</span><span>02 / 08</span></div>
+</section>
+
+<!-- 3 SOLUTION -->
+<section class="slide">
+  <div class="kicker">The solution · Cairn + Meko + YugabyteDB</div>
+  <h1>Four agents, <em>one governed Meko datapack</em></h1>
+  <div class="agents">
+    <div class="card agent" style="--c:var(--lichen)"><div class="who"><h3>Ivy</h3><span class="role">Triage</span></div><p>Searches before solving. Reuses an approved fix when one matches, and flags a gap when none does.</p><code>context_search</code></div>
+    <div class="card agent" style="--c:var(--amber)"><div class="who"><h3>Beck</h3><span class="role">Specialist</span></div><p>Investigates new incidents and writes the first durable learning, with provenance.</p><code>memory_add</code></div>
+    <div class="card agent" style="--c:#e8e0d4"><div class="who"><h3>Jules</h3><span class="role">Human lead</span></div><p>Approves or rejects each learning before it becomes shared memory. Human in the loop.</p><code>approve → shared</code></div>
+    <div class="card agent" style="--c:var(--tide)"><div class="who"><h3>Nia</h3><span class="role">Curator</span></div><p>Promotes approved learnings into knowledge-base runbooks every agent can search.</p><code>promote → knowledge</code></div>
+  </div>
+  <div class="pillars">
+    <div class="card pillar"><div class="ic" style="background:var(--amber)">M</div><div><h4>Separate buckets</h4><p>Memory, knowledge base and past conversations are ranked apart, so one source never hides another. Logs are rejected.</p></div></div>
+    <div class="card pillar"><div class="ic" style="background:var(--coral)">≠</div><div><h4>Contradictions superseded</h4><p>Opposing claims on one entity are resolved by approval, corroboration and recency. Stale advice is retired.</p></div></div>
+    <div class="card pillar"><div class="ic" style="background:var(--iris)">T</div><div><h4>Auditable traces</h4><p>Every decision records its input, each retrieved slice and score, tokens sent and the outcome.</p></div></div>
+  </div>
+  <div class="strip"><span class="mono">MEKO DATAPACK · dp_riverbank</span><span>conversations</span><span>memory</span><span>learning</span><span>knowledge</span><span>artifacts</span><span>decision traces</span></div>
+  <div class="foot"><span><b>CAIRN</b> · the solution</span><span>03 / 08</span></div>
+</section>
+
+<!-- 4 SHOWCASE -->
+<section class="slide">
+  <div class="kicker">Live app · real screenshots</div>
+  <h1>Memory first, <em>then</em> a human-approved learning</h1>
+  <div class="show">
+    <div>
+      <img class="shot" src="../docs/screenshots/02-eu-search-desktop.png" alt="EU checkout search">
+      <p class="cap"><b>1 · Memory-first triage.</b> Ivy's question returns the 3DS memory, the PSD2 runbook and Beck's past conversation. The health-check log is rejected: 1,468 of 4,748 tokens sent.</p>
+    </div>
+    <div class="side">
+      <div>
+        <img class="shot" src="img/04-klarna-learning-desktop-crop.png" alt="Klarna pending learning">
+        <p class="cap"><b>2 · Contradiction.</b> Stale “disable Klarna” advice meets Beck's better fix.</p>
+      </div>
+      <div>
+        <img class="shot" src="img/05-approved-desktop-crop.png" alt="Approved and promoted">
+        <p class="cap"><b>3 · Human approval.</b> Jules approves, Nia promotes, stale advice is superseded.</p>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span><b>CAIRN</b> · mogzz2008.github.io/cairn</span><span>04 / 08</span></div>
+</section>
+
+<!-- 5 ARCHITECTURE -->
+<section class="slide">
+  <div class="kicker">Architecture &amp; Meko integration</div>
+  <h1>One tool surface, <em>local or Meko Cloud</em></h1>
+  <svg width="1680" height="700" viewBox="0 0 1680 640" preserveAspectRatio="xMidYMid meet" style="margin-top:36px" font-family="Source Sans 3, sans-serif">
+    <defs>
+      <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0L10 5L0 10z" fill="#9dbe7a"/></marker>
+      <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#18202a"/><stop offset="1" stop-color="#11171d"/></linearGradient>
+    </defs>
+    <!-- agents row -->
+    <rect x="0" y="0" width="1680" height="150" rx="20" fill="url(#g1)" stroke="#2a343e"/>
+    <text x="30" y="44" fill="#93a0ab" font-family="IBM Plex Mono" font-size="17" letter-spacing="2">AGENT WORKFLOW · src/agents/workflow.js</text>
+    <g font-size="28" font-weight="600">
+      <rect x="30" y="66" width="370" height="62" rx="14" fill="#1d2a1a" stroke="#9dbe7a"/><text x="215" y="107" fill="#c5e09a" text-anchor="middle">Ivy · triage</text>
+      <rect x="440" y="66" width="370" height="62" rx="14" fill="#2c2416" stroke="#e2b15a"/><text x="625" y="107" fill="#e2b15a" text-anchor="middle">Beck · specialist</text>
+      <rect x="850" y="66" width="370" height="62" rx="14" fill="#24231f" stroke="#e8e0d4"/><text x="1035" y="107" fill="#f4efe6" text-anchor="middle">Jules · human approval</text>
+      <rect x="1260" y="66" width="390" height="62" rx="14" fill="#16282a" stroke="#6ec4c4"/><text x="1455" y="107" fill="#6ec4c4" text-anchor="middle">Nia · curator</text>
+    </g>
+    <g stroke="#9dbe7a" stroke-width="3" marker-end="url(#ar)"><line x1="400" y1="97" x2="436" y2="97"/><line x1="810" y1="97" x2="846" y2="97"/><line x1="1220" y1="97" x2="1256" y2="97"/></g>
+    <!-- tool surface -->
+    <line x1="840" y1="150" x2="840" y2="206" stroke="#9dbe7a" stroke-width="3" marker-end="url(#ar)"/>
+    <rect x="200" y="210" width="1280" height="74" rx="16" fill="#141a20" stroke="#9dbe7a" stroke-dasharray="6 6"/>
+    <text x="840" y="257" fill="#f4efe6" font-family="IBM Plex Mono" font-size="21" text-anchor="middle">context_search · memory_add · knowledgebase_* · conversation_* · artifact_* · traces</text>
+    <!-- two branches -->
+    <path d="M560 284 V340 H330 V372" fill="none" stroke="#9dbe7a" stroke-width="3" marker-end="url(#ar)"/>
+    <path d="M1120 284 V340 H1350 V372" fill="none" stroke="#9dbe7a" stroke-width="3" marker-end="url(#ar)"/>
+    <rect x="0" y="376" width="660" height="190" rx="20" fill="url(#g1)" stroke="#2a343e"/>
+    <text x="30" y="420" fill="#6ec4c4" font-family="IBM Plex Mono" font-size="18" letter-spacing="2">ON-DEVICE · src/meko/local.js</text>
+    <text x="30" y="462" fill="#f4efe6" font-size="26" font-weight="600">Meko-compatible engine (GitHub Pages)</text>
+    <text x="30" y="500" fill="#c3ccd5" font-size="21">Hybrid cosine + BM25 + decay + graph retrieval,</text>
+    <text x="30" y="530" fill="#c3ccd5" font-size="21">conflict resolution, provenance, token packing</text>
+    <rect x="1020" y="376" width="660" height="190" rx="20" fill="url(#g1)" stroke="#9dbe7a"/>
+    <text x="1050" y="420" fill="#9dbe7a" font-family="IBM Plex Mono" font-size="18" letter-spacing="2">MEKO CLOUD · src/meko/remote.js</text>
+    <text x="1050" y="462" fill="#f4efe6" font-size="26" font-weight="600">MCP Streamable HTTP client</text>
+    <text x="1050" y="500" fill="#c3ccd5" font-size="21">mcp.mekodata.ai/mcp · initialize → tools/call</text>
+    <text x="1050" y="530" fill="#c3ccd5" font-size="21">scripts/meko-sync.mjs mirrors the datapack</text>
+    <!-- yugabyte -->
+    <rect x="690" y="376" width="300" height="190" rx="20" fill="#15201c" stroke="#6ec4c4"/>
+    <text x="840" y="420" fill="#6ec4c4" font-family="IBM Plex Mono" font-size="18" text-anchor="middle" letter-spacing="2">YUGABYTEDB</text>
+    <text x="840" y="462" fill="#f4efe6" font-size="25" font-weight="600" text-anchor="middle">Postgres in context</text>
+    <text x="840" y="500" fill="#c3ccd5" font-size="20" text-anchor="middle">sql/001_schema.sql</text>
+    <text x="840" y="530" fill="#c3ccd5" font-size="20" text-anchor="middle">docker-compose.yml</text>
+    <g stroke="#6ec4c4" stroke-width="3" stroke-dasharray="5 6"><line x1="660" y1="470" x2="690" y2="470"/><line x1="990" y1="470" x2="1020" y2="470"/></g>
+    <text x="840" y="616" fill="#93a0ab" font-size="21" text-anchor="middle">Same tool names on both paths, so judges can run the demo with no key and point it at a real Meko datapack with one env var.</text>
+  </svg>
+  <div class="foot"><span><b>CAIRN</b> · architecture</span><span>05 / 08</span></div>
+</section>
+
+<!-- 6 BENCHMARK -->
+<section class="slide">
+  <div class="kicker">Verified benchmark · 32 synthetic Riverbank tickets · cold start</div>
+  <h1>Repeat tickets cost <em>a fraction</em> of first-time work</h1>
+  <div class="bench">
+    <div>
+      <div class="legend2"><span><i style="background:var(--amber)"></i>First-time (15 tickets)</span><span><i style="background:var(--lichen-2)"></i>Repeat (17 tickets)</span></div>
+      <div class="row"><div class="lab">Tool steps<small>avg per ticket</small></div><div class="bars"><div class="bw"><div class="bar first" style="width:calc((100% - 150px) * 1)"></div><span class="bl">7</span></div><div class="bw"><div class="bar rep" style="width:calc((100% - 150px) * 0.4286)"></div><span class="bl">3</span></div></div></div>
+      <div class="row"><div class="lab">Work time<small>simulated, avg</small></div><div class="bars"><div class="bw"><div class="bar first" style="width:calc((100% - 150px) * 1)"></div><span class="bl">8.8 s</span></div><div class="bw"><div class="bar rep" style="width:calc((100% - 150px) * 0.1932)"></div><span class="bl">1.7 s</span></div></div></div>
+      <div class="row"><div class="lab">Tokens sent<small>to the model, avg</small></div><div class="bars"><div class="bw"><div class="bar first" style="width:calc((100% - 150px) * 1)"></div><span class="bl">1,525</span></div><div class="bw"><div class="bar rep" style="width:calc((100% - 150px) * 0.1784)"></div><span class="bl">272</span></div></div></div>
+    </div>
+    <div class="card hero">
+      <div class="pct">84<small>%</small></div>
+      <h3>fewer tokens than stuffing the whole datapack</h3>
+      <div class="tok">
+        <div class="t"><span>Stuffing</span><div class="bw"><div class="tb" style="width:calc((100% - 120px) * 1);background:var(--coral)"></div><span class="tl">177,348</span></div></div>
+        <div class="t"><span>Cairn</span><div class="bw"><div class="tb" style="width:calc((100% - 120px) * 0.155);background:var(--lichen-2)"></div><span class="tl">27,492</span></div></div>
+      </div>
+      <p style="margin-top:28px;font-size:24px"><b style="color:var(--quartz)">32 / 32 resolved.</b> Quality held at 100%.</p>
+    </div>
+  </div>
+  <div class="foot"><span><b>CAIRN</b> · reproduce with npm test (tests/workflow.test.mjs)</span><span>06 / 08</span></div>
+</section>
+
+<!-- 7 QUALITY -->
+<section class="slide">
+  <div class="kicker">Quality &amp; verification</div>
+  <h1>Tested like <em>production</em> software</h1>
+  <div class="qgrid">
+    <div class="card q"><div class="n">16<small>/16</small></div><h3>Unit &amp; integration</h3><p>Retrieval, conflicts, decay, workflow benchmark and the Meko MCP client.</p></div>
+    <div class="card q"><div class="n">0</div><h3>ESLint warnings</h3><p>Zero errors and zero warnings, enforced in CI before every deploy.</p></div>
+    <div class="card q"><div class="n">21<small>/21</small></div><h3>Chrome E2E checks</h3><p>Desktop, tablet and mobile flows in headless Chrome.</p></div>
+    <div class="card q"><div class="n">0</div><h3>Console / network errors</h3><p>No page errors, console errors or failed requests.</p></div>
+  </div>
+  <div class="cmd">
+    <div class="term"><span class="c"># reproducible Node setup</span><br><span class="p">$</span> npm ci &amp;&amp; npm run serve<br><span class="p">$</span> npm test &amp;&amp; npm run lint<br><span class="p">$</span> npm run qa:browser</div>
+    <div class="term"><span class="c"># real Meko Cloud + YugabyteDB</span><br><span class="p">$</span> MEKO_API_KEY=… npm run meko:sync<br><span class="p">$</span> docker compose up -d yugabyte<br><span class="p">$</span> npm run db:load</div>
+  </div>
+  <div class="foot"><span><b>CAIRN</b> · CI deploys to GitHub Pages after lint + tests pass</span><span>07 / 08</span></div>
+</section>
+
+<!-- 8 NEXT -->
+<section class="slide">
+  <div class="kicker">What's next &amp; links</div>
+  <h1>Leave a cairn. <em>Nobody solves it twice.</em></h1>
+  <div class="next">
+    <ul class="list">
+      <li><span class="k">01</span><span><b>Live Meko datapacks per team</b>: checkout, issuing and payouts, each governed and isolated.</span></li>
+      <li><span class="k">02</span><span><b>Ticket intake connectors</b> so every resolved ticket becomes a proposed learning automatically.</span></li>
+      <li><span class="k">03</span><span><b>Self-learning loop</b>: track what searches miss and close the knowledge gaps first.</span></li>
+      <li><span class="k">04</span><span><b>Trace replay</b> to resume or audit any agent decision from its trace.</span></li>
+    </ul>
+    <div class="qrs">
+      <div class="card qr"><img src="qr/demo.svg" alt=""><div><h3>Live demo</h3><a class="u" href="https://mogzz2008.github.io/cairn/">mogzz2008.github.io/cairn</a></div></div>
+      <div class="card qr"><img src="qr/repo.svg" alt=""><div><h3>GitHub</h3><a class="u" href="https://github.com/mogzz2008/cairn">github.com/mogzz2008/cairn</a></div></div>
+      <div class="card qr"><img src="qr/video.svg" alt=""><div><h3>Demo video</h3><a class="u" href="https://youtu.be/0sO0SweuGjw">youtu.be/0sO0SweuGjw</a></div></div>
+    </div>
+  </div>
+  <div class="foot"><span><b>CAIRN</b> · Mohammad Hoque · ContextCon 2027</span><span>08 / 08</span></div>
+</section>
+</body>
+</html>

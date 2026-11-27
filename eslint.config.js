@@ -9,11 +9,11 @@ export default [
     languageOptions: { ecmaVersion: 2024, sourceType: 'module', globals: { ...globals.browser } },
   },
   {
-    files: ['scripts/**/*.mjs', 'tests/**/*.mjs', 'video/**/*.mjs', 'server/**/*.mjs'],
+    files: ['scripts/**/*.mjs', 'tests/**/*.mjs', 'video/**/*.mjs', 'presentation/**/*.mjs'],
     languageOptions: { ecmaVersion: 2024, sourceType: 'module', globals: { ...globals.node } },
   },
   {
-    files: ['scripts/qa-browser.mjs', 'video/**/*.mjs'],
+    files: ['scripts/qa-browser.mjs', 'video/**/*.mjs', 'presentation/**/*.mjs'],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
   {
