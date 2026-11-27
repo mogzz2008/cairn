@@ -1,0 +1,30 @@
+{
+  "name": "cairn",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cairn: shared memory for support agents. If one agent fixed it yesterday, every agent knows it today. ContextCon 2027 \u2014 Never Solve It Twice.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "lint": "eslint . --max-warnings=0",
+    "serve": "node scripts/serve.mjs",
+    "qa:browser": "node scripts/qa-browser.mjs",
+    "check": "npm run lint && npm test && npm run qa:browser",
+    "video": "node video/build.mjs",
+    "meko:sync": "node scripts/meko-sync.mjs",
+    "meko:dry-run": "node scripts/meko-sync.mjs --dry-run",
+    "db:load": "node scripts/load-yb.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "globals": "^15.15.0",
+    "puppeteer-core": "^24.43.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mogzz2008/cairn"
+  },
+  "homepage": "https://mogzz2008.github.io/cairn/"
+}

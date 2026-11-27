@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0c1014">
+  <meta name="description" content="Cairn is shared memory for support agents. If one agent fixed it yesterday, every agent knows it today.">
+  <title>Cairn — shared memory for support agents</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <a class="brand" href="./" data-qa="brand">
+        <img src="./favicon.svg" width="28" height="28" alt="">
+        <span>Cairn</span>
+      </a>
+      <p class="tagline">Shared memory for Riverbank support agents</p>
+      <ul class="agent-pills" data-qa="agents" aria-label="Agents on this datapack"></ul>
+      <div class="token-meter" data-qa="token-meter" title="Tokens sent versus stuffing the whole datapack">
+        <span class="meter-label">Tokens sent</span>
+        <span class="meter-vals"><strong data-bind="sentTokens">0</strong><span> of </span><span data-bind="datapackTokens">0</span></span>
+        <div class="meter-bar" aria-hidden="true"><i data-bind="meterFill"></i></div>
+      </div>
+      <button type="button" class="icon-btn" data-qa="mute" aria-pressed="true" aria-label="Unmute sound">Muted</button>
+      <button type="button" class="primary-btn" data-qa="guided-demo">Guided demo</button>
+    </header>
+
+    <div class="workspace">
+      <aside class="rail" data-qa="rail">
+        <form class="search" data-qa="search-form" autocomplete="off">
+          <label for="query">Ask the datapack</label>
+          <div class="search-row">
+            <input id="query" name="query" data-qa="query" type="text" maxlength="240"
+              placeholder="Why did EU checkout fail last week?"
+              value="">
+            <button type="submit" class="primary-btn" data-qa="search">Search</button>
+          </div>
+          <p class="hints">
+            <button type="button" data-qa="hint-eu" data-query="why did checkout fail for EU cards last week?">EU checkout</button>
+            <button type="button" data-qa="hint-klarna" data-query="Klarna fallback failing in DE">Klarna gap</button>
+            <button type="button" data-qa="hint-apple" data-query="Apple Pay button missing on checkout">Apple Pay</button>
+          </p>
+        </form>
+        <div class="rail-head">
+          <h2>Tickets</h2>
+          <span class="count" data-bind="ticketCount">0</span>
+        </div>
+        <ul class="tickets" data-qa="tickets"></ul>
+      </aside>
+
+      <main class="stage">
+        <div class="stage-head">
+          <h1 data-qa="stage-title">Collective memory</h1>
+          <p class="hint-line" data-qa="agent-hint">Search before solving. Every approved fix is a cairn for the next agent.</p>
+        </div>
+        <div class="graph-wrap">
+          <canvas data-qa="graph" aria-label="Live memory graph of tickets, memories, knowledge, and agents"></canvas>
+          <ul class="legend" aria-hidden="true">
+            <li><i class="d-memory"></i>Memory</li>
+            <li><i class="d-knowledge"></i>Knowledge</li>
+            <li><i class="d-conversation"></i>Conversation</li>
+            <li><i class="d-ticket"></i>Ticket</li>
+            <li><i class="d-agent"></i>Agent</li>
+            <li><i class="d-gap"></i>Gap</li>
+          </ul>
+        </div>
+        <div class="buckets" data-qa="buckets" hidden></div>
+      </main>
+
+      <aside class="panel" data-qa="panel">
+        <nav class="tabs" aria-label="Inspector">
+          <button type="button" class="is-on" data-tab="retrieval" data-qa="tab-retrieval">Retrieval</button>
+          <button type="button" data-tab="trace" data-qa="tab-trace">Trace</button>
+          <button type="button" data-tab="learnings" data-qa="tab-learnings">Learnings</button>
+          <button type="button" data-tab="metrics" data-qa="tab-metrics">Metrics</button>
+        </nav>
+        <div class="panel-body" data-qa="panel-body"></div>
+      </aside>
+    </div>
+
+    <footer class="strip" data-qa="metrics-strip">
+      <div>
+        <span class="k">First-time</span>
+        <strong data-bind="firstSteps">—</strong>
+        <em>steps</em>
+        <strong data-bind="firstTime">—</strong>
+        <em>work</em>
+        <strong data-bind="firstTokens">—</strong>
+        <em>tokens</em>
+      </div>
+      <div>
+        <span class="k">Repeat</span>
+        <strong data-bind="repeatSteps">—</strong>
+        <em>steps</em>
+        <strong data-bind="repeatTime">—</strong>
+        <em>work</em>
+        <strong data-bind="repeatTokens">—</strong>
+        <em>tokens</em>
+      </div>
+      <div>
+        <span class="k">Vs stuffing</span>
+        <strong data-bind="savedRatio">—</strong>
+        <em>tokens saved</em>
+        <strong data-bind="quality">—</strong>
+        <em>quality held</em>
+      </div>
+    </footer>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

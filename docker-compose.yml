@@ -1,0 +1,30 @@
+# Real YugabyteDB for judges who want to run Cairn against the presenting
+# sponsor's database. The GitHub Pages demo runs the same engine in the browser
+# and does not need Docker.
+services:
+  yugabyte:
+    image: yugabytedb/yugabyte:2024.2.3.0-b116
+    command: ["bin/yugabyted", "start", "--daemon=false", "--ui=false"]
+    ports:
+      - "5433:5433"
+      - "9000:9000"
+    volumes:
+      - yugabyte-data:/home/yugabyte/yb_data
+    healthcheck:
+      test: ["CMD", "bash", "-c", "bin/ysqlsh -h 127.0.0.1 -p 5433 -c 'SELECT 1'"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  postgres:
+    image: pgvector/pgvector:pg16
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_PASSWORD: cairn
+      POSTGRES_USER: cairn
+      POSTGRES_DB: cairn
+    ports:
+      - "5432:5432"
+
+volumes:
+  yugabyte-data:

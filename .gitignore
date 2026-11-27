@@ -1,0 +1,8 @@
+node_modules/
+video/work/
+video/demo.mp4
+*.mp4
+_site/
+.DS_Store
+*.log
+.env
