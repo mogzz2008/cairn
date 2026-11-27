@@ -27,19 +27,50 @@ const SPOKEN = [
   [/eighty-four percent/g, '84%'], [/one hundred percent/g, '100%'], [/Context Con/g, 'ContextCon'], [/Meko context search/g, 'Meko context_search'],
 ];
 const written = (t) => SPOKEN.reduce((a, [re, w]) => a.replace(re, w), t);
-function captionChunks(seg, max = 84) {
-  const words = seg.text.split(/\s+/);
-  const lines = [];
+// Caption cues: split on clause punctuation first, then balance long clauses by words,
+// so a phrase is never broken mid-thought. Each cue ends at least CUE_GAP before the next.
+const CUE_GAP = 0.08;
+function splitBalanced(text, max) {
+  const words = text.split(/\s+/);
+  const n = Math.ceil(text.length / max);
+  const target = text.length / n;
+  const out = [];
   let cur = '';
   for (const w of words) {
     const next = cur ? `${cur} ${w}` : w;
-    if (next.length > max && cur) { lines.push(cur); cur = w; } else cur = next;
-    if (/[.!?]$/.test(w) && cur.length > 28) { lines.push(cur); cur = ''; }
+    if (cur && (next.length > max || (out.length < n - 1 && cur.length >= target))) { out.push(cur); cur = w; } else cur = next;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+function captionChunks(seg, max = 64) {
+  const clauses = seg.text.split(/(?<=[.,:;!?])\s+/).map((c) => c.trim()).filter(Boolean);
+  const lines = [];
+  let cur = '';
+  for (const c of clauses) {
+    const next = cur ? `${cur} ${c}` : c;
+    if (next.length <= max && (!/[.!?]$/.test(cur) || cur.length < 12)) { cur = next; continue; }
+    if (cur) lines.push(cur);
+    cur = c;
   }
   if (cur) lines.push(cur);
-  const total = lines.reduce((a, l) => a + l.length, 0);
+  const final = lines.flatMap((l) => (l.length > max ? splitBalanced(l, max) : [l]));
+  const total = final.reduce((x, l) => x + l.length, 0);
   let t = seg.at;
-  return lines.map((l) => { const c = { at: t, text: written(l) }; t += seg.d * (l.length / total); return c; });
+  const cues = final.map((l) => {
+    const c = { start: +t.toFixed(3), text: written(l) };
+    t += seg.d * (l.length / total);
+    c.end = +t.toFixed(3);
+    return c;
+  });
+  return cues;
+}
+export function auditCues(cues) {
+  const bad = [];
+  for (let i = 0; i + 1 < cues.length; i += 1) {
+    if (cues[i].end > cues[i + 1].start - 0.05 + 1e-9) bad.push([cues[i], cues[i + 1]]);
+  }
+  return bad;
 }
 const clipDur = (f) => parseFloat(sh('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f]));
 
@@ -74,6 +105,27 @@ console.log(scenes.map((s) => `${s.id}:${s.total.toFixed(1)}s`).join('  '), `TOT
 if (total < 135 || total > 180) {
   console.error(`Demo video must be 2:15–3:00 (135–180s); narration is ${total.toFixed(1)}s.`);
   process.exit(1);
+}
+{
+  let off = 0;
+  const all = [];
+  for (const sc of scenes) {
+    const cues = sc.segs.flatMap((seg) => captionChunks(seg));
+    for (let i = 0; i < cues.length; i += 1) {
+      const nextStart = i + 1 < cues.length ? cues[i + 1].start : sc.total;
+      cues[i].end = +Math.min(cues[i].end, nextStart - CUE_GAP).toFixed(3);
+    }
+    for (const c of cues) all.push({ start: +(c.start + off).toFixed(3), end: +(c.end + off).toFixed(3), text: c.text });
+    off += sc.total;
+  }
+  const bad = auditCues(all);
+  if (bad.length) { console.error('Caption overlap', bad); process.exit(1); }
+  const long = all.filter((c) => c.text.length > 72);
+  if (long.length) { console.error('Caption too long', long); process.exit(1); }
+  const ts = (x) => { const ms = Math.round(x * 1000); const h = Math.floor(ms / 3600000); const m = Math.floor(ms / 60000) % 60; const sec = Math.floor(ms / 1000) % 60; return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')},${String(ms % 1000).padStart(3, '0')}`; };
+  writeFileSync(`${ROOT}video/captions.srt`, all.map((c, i) => `${i + 1}\n${ts(c.start)} --> ${ts(c.end)}\n${c.text}\n`).join('\n'));
+  writeFileSync(`${W}/cues.json`, JSON.stringify(all, null, 1));
+  console.log(`captions: ${all.length} cues, 0 overlaps, min gap ${Math.min(...all.slice(1).map((c, i) => c.start - all[i].end)).toFixed(3)}s`);
 }
 if (process.env.ONLY_AUDIO) process.exit(0);
 
@@ -196,20 +248,25 @@ for (const s of scenes) {
   await page.evaluate(() => { window.getSelection()?.removeAllRanges(); document.activeElement?.blur(); });
   s.start = Date.now() / 1000;
   let chain = Promise.resolve();
-  const capTimers = [];
-  for (const seg of s.segs) {
-    for (const c of captionChunks(seg)) {
-      capTimers.push(sleep(c.at * 1000).then(() => page.evaluate((t) => window.__cap(t), c.text)).catch(() => {}));
-    }
-    capTimers.push(sleep((seg.at + seg.d + 0.05) * 1000).then(() => page.evaluate(() => window.__cap(''))).catch(() => {}));
+  const cues = s.segs.flatMap((seg) => captionChunks(seg));
+  for (let i = 0; i < cues.length; i += 1) {
+    const nextStart = i + 1 < cues.length ? cues[i + 1].start : s.total;
+    cues[i].end = +Math.min(cues[i].end, nextStart - CUE_GAP).toFixed(3);
   }
+  s.cues = cues;
+  // One in-page scheduler per scene: show/clear run on the page clock, never out of order.
+  await page.evaluate((list) => {
+    for (const c of list) {
+      setTimeout(() => window.__cap(c.text), c.start * 1000);
+      setTimeout(() => window.__cap(''), c.end * 1000);
+    }
+  }, cues);
   const timers = s.segs.map((seg) => {
     chain = Promise.all([sleep(seg.at * 1000), chain]).then(() => seg.act(h)).catch((e) => errors.push(`${s.id}: ${e.message}`));
     return chain;
   });
   await sleep(s.total * 1000);
   await Promise.all(timers);
-  await Promise.all(capTimers);
   console.log(`recorded ${s.id} (${s.total.toFixed(1)}s), frames so far ${frames.length}`);
 }
 const endTs = Date.now() / 1000;
@@ -238,7 +295,9 @@ for (const s of scenes) {
   }
   if (!held.length) held.push(frames[Math.max(0, frames.length - 1)].file);
   if (s.id === 'end') {
-    const freezeAt = Math.min(held.length - 1, Math.round(0.9 * FPS));
+    // Hold the final solid card (caption already cleared) to the last frame.
+    const lastEnd = s.cues?.length ? s.cues[s.cues.length - 1].end : 0.9;
+    const freezeAt = Math.min(held.length - 1, Math.round((lastEnd + 0.15) * FPS));
     const still = held[freezeAt];
     for (let i = freezeAt; i < held.length; i += 1) held[i] = still;
   }
@@ -266,8 +325,8 @@ for (const s of scenes) {
 }
 
 const inputs = clips.flatMap((c) => ['-i', c]);
-const dur = total.toFixed(3);
-const fc = `${clips.map((_, i) => `[${i}:v:0][${i}:a:0]`).join('')}concat=n=${clips.length}:v=1:a=1[v0][a0];[v0]format=yuv420p,tpad=stop_mode=clone:stop_duration=0[v];[a0]loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,apad,atrim=0:${dur}[a]`;
+const dur = (Math.floor(total * FPS) / FPS).toFixed(4);
+const fc = `${clips.map((_, i) => `[${i}:v:0][${i}:a:0]`).join('')}concat=n=${clips.length}:v=1:a=1[v0][a0];[v0]format=yuv420p,tpad=stop_mode=clone:stop_duration=2,trim=duration=${dur},setpts=PTS-STARTPTS[v];[a0]loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,apad,atrim=0:${dur},asetpts=PTS-STARTPTS[a]`;
 sh('ffmpeg', ['-y', '-loglevel', 'error', ...inputs, '-filter_complex', fc, '-map', '[v]', '-map', '[a]',
   '-c:v', 'libx264', '-preset', 'slow', '-crf', '18',
   '-r', String(FPS), '-fps_mode', 'cfr', '-pix_fmt', 'yuv420p', '-color_range', 'tv', '-g', String(FPS * 2), '-profile:v', 'high',

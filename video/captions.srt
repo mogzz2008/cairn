@@ -1,0 +1,167 @@
+1
+00:00:00,280 --> 00:00:02,086
+Support agents forget.
+
+2
+00:00:02,166 --> 00:00:06,880
+The same checkout failure gets solved again, and again.
+
+3
+00:00:07,060 --> 00:00:11,573
+This is Cairn, shared memory for a payments team, built on Meko.
+
+4
+00:00:11,653 --> 00:00:15,233
+Four agents share one Meko datapack: Ivy on triage,
+
+5
+00:00:15,313 --> 00:00:18,534
+Beck on incidents, Nia on runbooks, and Jules,
+
+6
+00:00:18,614 --> 00:00:21,772
+the human who approves what gets remembered.
+
+7
+00:00:21,952 --> 00:00:26,344
+If one agent fixed it yesterday, every agent knows it today.
+
+8
+00:00:27,074 --> 00:00:28,605
+Ivy never guesses.
+
+9
+00:00:28,685 --> 00:00:33,338
+She calls Meko context_search on the datapack first.
+
+10
+00:00:33,518 --> 00:00:37,283
+Memory: a 3DS timeout on EU issuers,
+
+11
+00:00:37,363 --> 00:00:40,046
+already fixed in v2.14.
+
+12
+00:00:40,226 --> 00:00:43,301
+Knowledge: the PSD2 retry policy.
+
+13
+00:00:43,381 --> 00:00:48,362
+A past conversation where Beck resolved the same root cause.
+
+14
+00:00:48,542 --> 00:00:51,309
+The health-check log is rejected.
+
+15
+00:00:51,389 --> 00:00:53,810
+Noise, not sent to the model.
+
+16
+00:00:53,890 --> 00:00:57,686
+1,400 tokens, not the whole pack.
+
+17
+00:00:58,416 --> 00:01:01,392
+A new EU checkout ticket comes in.
+
+18
+00:01:01,572 --> 00:01:05,496
+Ivy reuses the approved learning from agent Beck.
+
+19
+00:01:05,576 --> 00:01:08,028
+Three steps, instead of seven.
+
+20
+00:01:08,208 --> 00:01:11,630
+The decision trace shows exactly why she did it.
+
+21
+00:01:11,710 --> 00:01:15,504
+Anyone can follow the decision in under two minutes.
+
+22
+00:01:16,234 --> 00:01:17,526
+Now a harder one.
+
+23
+00:01:17,606 --> 00:01:22,690
+Klarna fallback is failing in Germany, and there is no runbook.
+
+24
+00:01:22,870 --> 00:01:26,413
+A stale memory says to disable Klarna in the EU.
+
+25
+00:01:26,493 --> 00:01:30,554
+Then agent Beck investigates, and proposes a better fix:
+
+26
+00:01:30,634 --> 00:01:33,814
+retry with a country-specific client token.
+
+27
+00:01:33,994 --> 00:01:36,917
+Jules, the human lead, approves it.
+
+28
+00:01:36,997 --> 00:01:40,350
+Nia promotes it into the knowledge base.
+
+29
+00:01:40,430 --> 00:01:43,090
+The stale advice is superseded.
+
+30
+00:01:43,820 --> 00:01:47,868
+We measured this on 32 synthetic tickets.
+
+31
+00:01:47,948 --> 00:01:50,732
+First-time work takes seven steps.
+
+32
+00:01:50,812 --> 00:01:52,412
+Repeats take three.
+
+33
+00:01:52,592 --> 00:01:56,022
+Repeat tickets send 272 tokens,
+
+34
+00:01:56,102 --> 00:01:57,399
+not 1,500.
+
+35
+00:01:57,479 --> 00:01:59,876
+Against stuffing the whole datapack,
+
+36
+00:01:59,956 --> 00:02:02,698
+this saves 84% of tokens,
+
+37
+00:02:02,778 --> 00:02:05,600
+with quality held at 100%.
+
+38
+00:02:05,780 --> 00:02:07,264
+Every memory, trace,
+
+39
+00:02:07,344 --> 00:02:11,253
+and artifact maps to Postgres tables in YugabyteDB.
+
+40
+00:02:11,333 --> 00:02:14,460
+Leave a marker the next agent can follow,
+
+41
+00:02:14,540 --> 00:02:16,652
+and nobody solves it twice.
+
+42
+00:02:17,382 --> 00:02:22,638
+Cairn. Shared memory for support agents, built on Meko.
